@@ -6,7 +6,7 @@
 - 数据目录：`/srv/music-assistant/data`（容器挂载，发布不改变）
 - 容器：`music-assistant-server`（首尔直接拉取官方镜像）和 `music-assistant-netease-api`（本仓库源码构建后推到 CNB）
 - 反向代理：`/srv/xiaoji/infra/Caddyfile` 中的 `music.aidagarfield.com` → `172.19.0.1:8095`
-- 旧部署目录：`/srv/music-assistant`（旧 compose / netease-api 构建文件留作回滚参考，首次成功后不要误删 `data/`）
+- `/srv/music-assistant` 仅保留运行时数据 `data/`；旧 compose、netease-api 构建文件、备份和旧镜像已移除
 
 ## 发布
 
@@ -31,4 +31,4 @@ bash infra/farm-build.sh --deploy
 bash infra/deploy.sh <旧 VERSION>
 ```
 
-回滚只切换镜像标签，`/srv/music-assistant/data` 不动。旧 `/srv/music-assistant/compose.yaml` 只是迁移前历史，不再作为日常发布入口。
+回滚只切换镜像标签，`/srv/music-assistant/data` 不动；旧部署文件不再保留。
