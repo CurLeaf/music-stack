@@ -4,9 +4,9 @@
 
 | 组件 | 目录 | 上游 | 锁定引用 | 上游提交 | 说明 |
 |---|---|---|---|---|---|
-| Music Assistant server | `server/` | https://github.com/music-assistant/server | `2.11.0` | `dd04057ff91fbfa138bbf52853fe99013a82f65e` | 与 `compose.yaml` 中 GHCR 镜像版本一致 |
-| Music Assistant mobile app | `mobile-app/` | https://github.com/music-assistant/mobile-app | `main` | `49174beedf14f4819d8d34d95441d0d288f8e08d` | 2026-12-17 抓取时点 |
-| NetEase API | `netease-api/` | https://github.com/Kiranwin/api-enhanced | `v4.35.1` | `e3a1c041b6d32ed23b128bdd3ba9e20b545798b1` | 与镜像 tag `4.35.1` 一致 |
+| Music Assistant server | `server/` | https://github.com/music-assistant/server | `2.11.1` | `a94178f4a6bf5df58244fea618fc6e459e044150` | 官方镜像 `ghcr.io/music-assistant/server:2.11.1`；不源码自建 |
+| Music Assistant mobile app | `mobile-app/` | https://github.com/music-assistant/mobile-app | `main` | `72f8a6e2a52727b7c438ee2b1fa55e2a8df98bdf` | 2026-12-19 同步时点 |
+| NetEase API | `netease-api/` | https://github.com/Kiranwin/api-enhanced | `984cc021b859`（`v4.41.1` 之后、node_modules 提交之前） | `984cc021b8598cf94c22134f32a8426887fb2de7` | 含 v4.41.1 与 cookie 修复；避开 `main` 的 `node_modules` 备份提交 |
 
 三个上游通过 `git subtree --squash` 导入，因此本仓库保留的是锁定版本的完整文件快照和对应的合成提交，不合并上游的长历史。上游真实 commit 记录在上表。
 
@@ -26,13 +26,13 @@
 
 ```bash
 # server 可以用 tag、stable 或 dev
-./scripts/sync-upstream.sh server 2.11.0
+./scripts/sync-upstream.sh server 2.11.1
 
 # mobile-app 默认分支 main
 ./scripts/sync-upstream.sh mobile-app main
 
-# netease-api 用 tag 或 main
-./scripts/sync-upstream.sh netease-api v4.35.1
+# netease-api 用 tag 或 main；不要拉当前 main 的 node_modules 备份提交
+./scripts/sync-upstream.sh netease-api 984cc021b8598cf94c22134f32a8426887fb2de7
 ```
 
 脚本实际执行 `git subtree pull --prefix=<组件> <上游 remote> <ref> --squash`。发生冲突时按普通 Git 冲突处理，然后更新 `UPSTREAMS.md` 的锁定版本；涉及线上版本时同时更新 `compose.yaml` 和 `deploy/` 构建文件。

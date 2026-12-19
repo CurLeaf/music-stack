@@ -2,7 +2,7 @@ name: music-assistant
 
 services:
   music-assistant-server:
-    image: ghcr.io/music-assistant/server:2.11.0
+    image: ${MUSIC_ASSISTANT_SERVER_IMAGE:-ghcr.io/music-assistant/server:2.11.1}
     container_name: music-assistant-server
     restart: unless-stopped
     network_mode: host
@@ -16,7 +16,7 @@ services:
     build:
       context: .
       dockerfile: deploy/netease-api/Dockerfile
-    image: music-assistant-netease-api:4.35.1
+    image: ${NETEASE_API_IMAGE:-music-assistant-netease-api:4.41.1}
     container_name: music-assistant-netease-api
     restart: unless-stopped
     ports:

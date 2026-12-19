@@ -7,14 +7,14 @@ Usage:
   scripts/sync-upstream.sh <component> <ref>
 
 Components and upstreams:
-  server      music-assistant/server        (e.g. 2.11.0, stable, dev)
+  server      music-assistant/server        (e.g. 2.11.1, stable, dev)
   mobile-app  music-assistant/mobile-app    (e.g. main)
-  netease-api Kiranwin/api-enhanced         (e.g. v4.35.1)
+  netease-api Kiranwin/api-enhanced         (e.g. a tag or pre-node_modules commit)
 
 Examples:
-  scripts/sync-upstream.sh server 2.11.0
+  scripts/sync-upstream.sh server 2.11.1
   scripts/sync-upstream.sh mobile-app main
-  scripts/sync-upstream.sh netease-api v4.35.1
+  scripts/sync-upstream.sh netease-api 984cc021b8598cf94c22134f32a8426887fb2de7
 EOF
 }
 

@@ -1,31 +1,34 @@
 # 首尔部署
 
-## 当前线上状态（代码统一后、切换前）
+## 结构
 
-- 旧部署目录：`/srv/music-assistant`（`compose.yaml` + `netease-api/Dockerfile` + `start.sh`）
-- 数据目录：`/srv/music-assistant/data`（唯一需要保留的运行时状态）
-- 容器：`music-assistant-server`（`ghcr.io/music-assistant/server:2.11.0`）和 `music-assistant-netease-api`（本地构建 `4.35.1`）
+- 应用目录：`/srv/music-stack`（`compose.yaml` + `.env`，由 `infra/deploy.sh` 写入）
+- 数据目录：`/srv/music-assistant/data`（容器挂载，发布不改变）
+- 容器：`music-assistant-server`（官方镜像的 CNB 镜像）和 `music-assistant-netease-api`（本仓库源码构建）
 - 反向代理：`/srv/xiaoji/infra/Caddyfile` 中的 `music.aidagarfield.com` → `172.19.0.1:8095`
-- 本仓库的 `compose.yaml` 和 `deploy/netease-api/` 是统一后的部署定义；尚未替换线上旧文件。
+- 旧部署目录：`/srv/music-assistant`（旧 compose / netease-api 构建文件留作回滚参考，首次成功后不要误删 `data/`）
 
-## 切换到本仓库（确认后执行）
+## 发布
 
-1. 备份旧部署文件和数据目录的挂载点（数据目录本身不要删除）。
-2. 在服务器上克隆仓库到 `/srv/music-stack`（不要克隆进数据目录）：
+日常发布走构建农场，见 [`.cursor/commands/fpublish.md`](../.cursor/commands/fpublish.md)：
 
-   ```bash
-   git clone https://github.com/CurLeaf/music-stack.git /srv/music-stack
-   ```
+```bash
+bash infra/farm-build.sh --deploy
+```
 
-3. 检查 `compose.yaml` 的数据挂载仍指向 `/srv/music-assistant/data`。
-4. 构建并启动：
+构建农场会：
 
-   ```bash
-   cd /srv/music-stack
-   sudo docker compose config -q
-   sudo docker compose up -d --build
-   ```
+1. 用本仓库 `netease-api/` 源码和 `deploy/netease-api/Dockerfile` 构建镜像；
+2. 拉取官方 `ghcr.io/music-assistant/server:<version>` 并镜像为 CNB 标签（不源码自建）；
+3. 推送 `docker.cnb.cool/qzsyzn/docker/music-assistant-{server,netease-api}:<VERSION>`；
+4. 首尔从 CNB 拉取镜像，写入 `/srv/music-stack/.env`，重启 compose，检查 8095 与公网健康状态。
 
-5. 检查容器、日志和 `https://music.aidagarfield.com`；确认无误后再移除旧的 `/srv/music-assistant/compose.yaml` 与 `/srv/music-assistant/netease-api/`，保留 `data/`。
+## 回滚
 
-注意：新镜像构建会使用本仓库的 `netease-api/` 源码，不再在 Dockerfile 内克隆上游 `v4.35.1`。
+镜像按 `VERSION` 时间戳保留在 CNB：
+
+```bash
+bash infra/deploy.sh <旧 VERSION>
+```
+
+回滚只切换镜像标签，`/srv/music-assistant/data` 不动。旧 `/srv/music-assistant/compose.yaml` 只是迁移前历史，不再作为日常发布入口。
