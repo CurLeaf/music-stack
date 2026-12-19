@@ -1,0 +1,399 @@
+package io.music_assistant.client.ui.compose.common.items
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import io.music_assistant.client.data.model.client.QueueOption
+import io.music_assistant.client.data.model.client.items.AppMediaItem
+import io.music_assistant.client.data.model.client.items.PlayableItem
+import io.music_assistant.client.data.model.client.items.PodcastEpisode
+import io.music_assistant.client.data.model.client.items.RadioStation
+import io.music_assistant.client.data.model.client.items.Track
+import io.music_assistant.client.data.play.PlayMode
+import io.music_assistant.client.settings.ViewMode
+import io.music_assistant.client.ui.compose.common.ConfirmationDialog
+import io.music_assistant.client.ui.compose.common.LocalDislikeSupported
+import io.music_assistant.client.ui.compose.common.LocalGrantedScopes
+import io.music_assistant.client.ui.compose.common.LocalPlayMediaSupport
+import io.music_assistant.client.ui.compose.common.LocalTapSettings
+import io.music_assistant.client.ui.compose.common.MenuItem
+import io.music_assistant.client.ui.compose.common.RemoveFromLibraryConfirmationDialog
+import io.music_assistant.client.ui.compose.common.providers.ProviderIconFetcher
+import io.music_assistant.client.ui.utils.menuHeightBound
+import musicassistantclient.composeapp.generated.resources.Res
+import musicassistantclient.composeapp.generated.resources.action_remove
+import musicassistantclient.composeapp.generated.resources.action_select_multiple
+import musicassistantclient.composeapp.generated.resources.dialog_remove_from_playlist_message
+import musicassistantclient.composeapp.generated.resources.dialog_remove_from_playlist_title
+import org.jetbrains.compose.resources.stringResource
+
+typealias PlayHandler<T> = (item: T, mode: PlayMode) -> Unit
+
+@Composable
+fun TrackWithMenu(
+    item: Track,
+    viewMode: ViewMode = ViewMode.GRID,
+    showTrackNumber: Boolean = false,
+    navigateToItem: (AppMediaItem) -> Unit,
+    containerItem: AppMediaItem? = null,
+    onPlayOption: PlayHandler<Track>,
+    playlistActions: PlaylistActions? = null,
+    onRemoveFromPlaylist: (() -> Unit)? = null,
+    libraryActions: LibraryActions,
+    providerIconFetcher: ProviderIconFetcher?,
+) {
+    PlayableItemWithMenu(
+        modifier = when (viewMode) {
+            ViewMode.GRID -> Modifier
+            ViewMode.LIST -> Modifier.fillMaxWidth()
+        },
+        item = item,
+        navigateToItem = navigateToItem,
+        containerItem = containerItem,
+        onPlayOption = onPlayOption,
+        playlistActions = playlistActions,
+        onRemoveFromPlaylist = onRemoveFromPlaylist,
+        libraryActions = libraryActions,
+        itemComposable = { mod, onClick, onLongClick ->
+            when (viewMode) {
+                ViewMode.LIST -> TrackRowItem(
+                    modifier = mod,
+                    item = item,
+                    showTrackNumber = showTrackNumber,
+                    onClick = onClick,
+                    onLongClick = onLongClick,
+                    providerIconFetcher = providerIconFetcher,
+                )
+
+                ViewMode.GRID -> TrackGridItem(
+                    modifier = mod,
+                    item = item,
+                    onClick = onClick,
+                    onLongClick = onLongClick,
+                    providerIconFetcher = providerIconFetcher,
+                )
+            }
+        },
+    )
+}
+
+@Composable
+fun PodcastEpisodeWithMenu(
+    item: PodcastEpisode,
+    viewMode: ViewMode = ViewMode.GRID,
+    navigateToItem: ((AppMediaItem) -> Unit)? = null,
+    containerItem: AppMediaItem? = null,
+    onPlayOption: PlayHandler<PodcastEpisode>,
+    playlistActions: PlaylistActions? = null,
+    onRemoveFromPlaylist: (() -> Unit)? = null,
+    libraryActions: LibraryActions,
+    progressActions: ProgressActions? = null,
+    providerIconFetcher: ProviderIconFetcher?,
+) {
+    PlayableItemWithMenu(
+        modifier = when (viewMode) {
+            ViewMode.GRID -> Modifier
+            ViewMode.LIST -> Modifier.fillMaxWidth()
+        },
+        item = item,
+        navigateToItem = navigateToItem,
+        containerItem = containerItem,
+        onPlayOption = onPlayOption,
+        playlistActions = playlistActions,
+        onRemoveFromPlaylist = onRemoveFromPlaylist,
+        libraryActions = libraryActions,
+        progressActions = progressActions,
+        itemComposable = { mod, onClick, onLongClick ->
+            when (viewMode) {
+                ViewMode.LIST -> PodcastEpisodeRowItem(
+                    modifier = mod,
+                    item = item,
+                    onClick = onClick,
+                    onLongClick = onLongClick,
+                    providerIconFetcher = providerIconFetcher,
+                )
+
+                ViewMode.GRID -> PodcastEpisodeGridItem(
+                    modifier = mod,
+                    item = item,
+                    onClick = onClick,
+                    onLongClick = onLongClick,
+                    providerIconFetcher = providerIconFetcher,
+                )
+            }
+        },
+    )
+}
+
+@Composable
+fun RadioWithMenu(
+    item: RadioStation,
+    viewMode: ViewMode = ViewMode.GRID,
+    navigateToItem: ((AppMediaItem) -> Unit)? = null,
+    onPlayOption: PlayHandler<RadioStation>,
+    playlistActions: PlaylistActions? = null,
+    onRemoveFromPlaylist: (() -> Unit)? = null,
+    libraryActions: LibraryActions,
+    providerIconFetcher: ProviderIconFetcher?,
+) {
+    PlayableItemWithMenu(
+        modifier = when (viewMode) {
+            ViewMode.GRID -> Modifier
+            ViewMode.LIST -> Modifier.fillMaxWidth()
+        },
+        item = item,
+        navigateToItem = navigateToItem,
+        onPlayOption = onPlayOption,
+        playlistActions = playlistActions,
+        onRemoveFromPlaylist = onRemoveFromPlaylist,
+        libraryActions = libraryActions,
+        itemComposable = { mod, onClick, onLongClick ->
+            when (viewMode) {
+                ViewMode.LIST -> LiveStreamRowItem(
+                    modifier = mod,
+                    item = item,
+                    onClick = onClick,
+                    onLongClick = onLongClick,
+                    providerIconFetcher = providerIconFetcher,
+                )
+
+                ViewMode.GRID -> LiveStreamGridItem(
+                    modifier = mod,
+                    item = item,
+                    onClick = onClick,
+                    onLongClick = onLongClick,
+                    providerIconFetcher = providerIconFetcher,
+                )
+            }
+        },
+    )
+}
+
+@Composable
+fun <T> LiveStreamWithMenu(
+    item: T,
+    viewMode: ViewMode = ViewMode.GRID,
+    onPlayOption: PlayHandler<T>,
+    libraryActions: LibraryActions,
+    providerIconFetcher: ProviderIconFetcher?,
+) where T : AppMediaItem, T : PlayableItem {
+    PlayableItemWithMenu(
+        modifier = when (viewMode) {
+            ViewMode.GRID -> Modifier
+            ViewMode.LIST -> Modifier.fillMaxWidth()
+        },
+        item = item,
+        onPlayOption = onPlayOption,
+        libraryActions = libraryActions,
+        itemComposable = { mod, onClick, onLongClick ->
+            when (viewMode) {
+                ViewMode.LIST -> LiveStreamRowItem(
+                    modifier = mod,
+                    item = item,
+                    onClick = onClick,
+                    onLongClick = onLongClick,
+                    providerIconFetcher = providerIconFetcher,
+                )
+
+                ViewMode.GRID -> LiveStreamGridItem(
+                    modifier = mod,
+                    item = item,
+                    onClick = onClick,
+                    onLongClick = onLongClick,
+                    providerIconFetcher = providerIconFetcher,
+                )
+            }
+        },
+    )
+}
+
+/** The state of a row while its screen is in multi-select mode. */
+private class SelectionMark(val selected: Boolean, val onToggle: () -> Unit)
+
+/**
+ * Playable item with a long-press dropdown menu. A tap plays or opens the item as the
+ * [LocalTapSettings] say; a tap on an item that cannot play opens the menu.
+ * Where the screen provides an [ItemSelection] that can select the item, the menu starts with
+ * "Select multiple". While the selection is active, a tap toggles the item and a long press does
+ * nothing.
+ */
+@Composable
+private fun <T> PlayableItemWithMenu(
+    modifier: Modifier = Modifier,
+    item: T,
+    navigateToItem: ((AppMediaItem) -> Unit)? = null,
+    containerItem: AppMediaItem? = null,
+    onPlayOption: PlayHandler<T>,
+    playlistActions: PlaylistActions? = null,
+    onRemoveFromPlaylist: (() -> Unit)? = null,
+    libraryActions: LibraryActions,
+    progressActions: ProgressActions? = null,
+    itemComposable: @Composable (
+        modifier: Modifier,
+        onClick: (T) -> Unit,
+        onLongClick: (T) -> Unit,
+    ) -> Unit,
+) where T : PlayableItem, T : AppMediaItem {
+    var expandedItemId by remember { mutableStateOf<String?>(null) }
+    var showPlaylistDialog by rememberSaveable { mutableStateOf(false) }
+    var showRemoveConfirmation by remember { mutableStateOf(false) }
+    var showRemovePlaylistConfirmation by remember { mutableStateOf(false) }
+
+    val clickContext = LocalClickContext.current
+    // A type without a click action plays now.
+    val tapAction = LocalTapSettings.current.tapActionFor(item, clickContext)
+        ?: TapAction.Play(PlayMode(QueueOption.REPLACE))
+
+    // While a selection is active, a row that it cannot select ignores taps and long presses too.
+    val selection = LocalItemSelection.current
+    val onSelectMultiple = selection?.takeIf { it.canSelect(item) }?.let { { it.start(item) } }
+    val selectionMark = selection?.takeIf { it.isActive }?.let {
+        SelectionMark(selected = it.isSelected(item), onToggle = { it.toggle(item) })
+    }
+
+    val actions = resolveLongClickActions(
+        item = item,
+        clickContext = clickContext,
+        canEditLibrary = LocalGrantedScopes.current.canEditLibrary,
+        dislikeSupported = LocalDislikeSupported.current,
+        librarySupported = true,
+        canAddToPlaylist = playlistActions != null && item.supportsAddToPlaylist,
+        canRemoveFromPlaylist = onRemoveFromPlaylist != null,
+        progressSupported = progressActions != null && item is PodcastEpisode,
+        playMediaSupport = LocalPlayMediaSupport.current,
+    )
+
+    // Built outside the DropdownMenu so the multi-artist chooser dialog survives its dismissal.
+    val navOptions = navigateToItem
+        ?.let { item.navigationOptions(it, containerItem) }
+        ?: emptyList()
+
+    // Non-playable items keep the long-press menu (favorite, library, …) but can't be played:
+    // dim them and route a tap to the menu instead of starting playback.
+    val playable = item.isPlayable
+    val openMenu = { expandedItemId = item.itemId }
+    val onTap: () -> Unit = {
+        when {
+            !playable -> openMenu()
+            tapAction is TapAction.Play -> onPlayOption(item, tapAction.mode)
+            else -> navigateToItem?.invoke(item) ?: openMenu()
+        }
+    }
+    val selectedBackground = MaterialTheme.colorScheme.secondaryContainer
+    Box(
+        modifier = modifier.then(
+            selectionMark?.let { mark ->
+                Modifier
+                    .semantics { selected = mark.selected }
+                    .then(
+                        if (mark.selected) {
+                            Modifier.background(selectedBackground, RoundedCornerShape(SELECTED_CORNER))
+                        } else {
+                            Modifier
+                        },
+                    )
+            } ?: Modifier,
+        ),
+    ) {
+        itemComposable(
+            Modifier.align(Alignment.Center)
+                // An external item mutes its artwork only (MediaArtwork), so its labels stay readable.
+                .then(if (playable || item.isExternalItem) Modifier else Modifier.alpha(DISABLED_ITEM_ALPHA)),
+            selectionMark?.let { mark -> { _: T -> mark.onToggle() } } ?: { onTap() },
+            selectionMark?.let { { _: T -> } } ?: { openMenu() },
+        )
+        DropdownMenu(
+            modifier = Modifier.menuHeightBound().semantics {
+                role = Role.DropdownList
+            },
+            expanded = expandedItemId == item.itemId,
+            onDismissRequest = { expandedItemId = null },
+        ) {
+            onSelectMultiple?.let { select ->
+                val title = stringResource(Res.string.action_select_multiple)
+                DropdownMenuItem(
+                    text = { Text(title) },
+                    onClick = {
+                        expandedItemId = null
+                        select()
+                    },
+                    leadingIcon = { Icon(Icons.Default.Checklist, contentDescription = title) },
+                )
+                HorizontalDivider()
+            }
+            ItemActionMenuItems(clickContext, actions) { action ->
+                expandedItemId = null
+                when (action) {
+                    is ItemAction.Play,
+                    ItemAction.StartEndlessMix,
+                    ItemAction.PlayFromHere,
+                    ItemAction.PlayShuffled,
+                    ItemAction.PlayFromBeginning,
+                    -> action.toPlayMode()?.let { onPlayOption(item, it) }
+                    ItemAction.AddToLibrary -> libraryActions.onLibraryClick(item)
+                    ItemAction.RemoveFromLibrary -> showRemoveConfirmation = true
+
+                    is ItemAction.SetFavorite -> libraryActions.onFavoriteChange(item, action.favorite)
+
+                    ItemAction.AddToPlaylist -> showPlaylistDialog = true
+                    ItemAction.RemoveFromPlaylist -> showRemovePlaylistConfirmation = true
+                    ItemAction.MarkPlayed -> progressActions?.onMarkPlayed(item)
+                    ItemAction.MarkUnplayed -> progressActions?.onMarkUnplayed(item)
+                }
+            }
+            navOptions.forEach { it.MenuItem(onClose = { expandedItemId = null }) }
+            ProviderMenuItems(item) { expandedItemId = null }
+        }
+
+        if (showPlaylistDialog && playlistActions != null) {
+            AddToPlaylistDialog(
+                item = item,
+                playlistActions = playlistActions,
+                onDismiss = { showPlaylistDialog = false },
+            )
+        }
+
+        if (showRemoveConfirmation) {
+            RemoveFromLibraryConfirmationDialog(
+                item = item,
+                onConfirm = { libraryActions.onLibraryClick(item) },
+                onDismiss = { showRemoveConfirmation = false },
+            )
+        }
+
+        if (showRemovePlaylistConfirmation && onRemoveFromPlaylist != null) {
+            ConfirmationDialog(
+                title = stringResource(Res.string.dialog_remove_from_playlist_title),
+                message = stringResource(Res.string.dialog_remove_from_playlist_message, item.displayName),
+                confirmLabel = stringResource(Res.string.action_remove),
+                onConfirm = { onRemoveFromPlaylist.invoke() },
+                onDismiss = { showRemovePlaylistConfirmation = false },
+            )
+        }
+    }
+}
+
+private val SELECTED_CORNER = 8.dp
