@@ -11,6 +11,7 @@ fi
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REG="${REGISTRY_CNB:-docker.cnb.cool/qzsyzn/docker}"
+SERVER_IMAGE="${MUSIC_ASSISTANT_SERVER_IMAGE:-ghcr.io/music-assistant/server:${MUSIC_ASSISTANT_SERVER_VERSION:-2.11.1}}"
 HOST="${MUSIC_STACK_SSH_HOST:-seoul}"
 APP_DIR="${MUSIC_STACK_APP_DIR:-/srv/music-stack}"
 SSH_OPTS_STR="${MUSIC_STACK_SSH_OPTS:--o ProxyJump=buildfarm}"
@@ -23,7 +24,7 @@ ssh $SSH_OPTS_STR -o ConnectTimeout=20 "$HOST" true
 ssh $SSH_OPTS_STR "$HOST" "sudo -n mkdir -p '$APP_DIR' && sudo -n tee '$APP_DIR/compose.yaml' >/dev/null" < "$ROOT/compose.yaml"
 
 # shellcheck disable=SC2086
-ssh $SSH_OPTS_STR "$HOST" "sudo -n env APP_DIR='$APP_DIR' VERSION='$VERSION' REG='$REG' bash -s" <<'REMOTE'
+ssh $SSH_OPTS_STR "$HOST" "sudo -n env APP_DIR='$APP_DIR' VERSION='$VERSION' REG='$REG' SERVER_IMAGE='$SERVER_IMAGE' bash -s" <<'REMOTE'
 set -euo pipefail
 cd "$APP_DIR"
 touch .env
@@ -37,7 +38,7 @@ update_env() {
   fi
 }
 
-update_env MUSIC_ASSISTANT_SERVER_IMAGE "$REG/music-assistant-server:$VERSION"
+update_env MUSIC_ASSISTANT_SERVER_IMAGE "$SERVER_IMAGE"
 update_env NETEASE_API_IMAGE "$REG/music-assistant-netease-api:$VERSION"
 
 COMPOSE=(docker compose --project-directory "$APP_DIR" -f "$APP_DIR/compose.yaml")
@@ -65,7 +66,7 @@ echo "== 公网健康检查 $PUBLIC_URL =="
 for i in $(seq 1 15); do
   if curl -fsS --max-time 5 "$PUBLIC_URL" >/dev/null 2>&1; then
     echo "PUBLIC_OK attempt=$i"
-    echo "上线完成：$VERSION（数据目录仍为 /srv/music-assistant/data）"
+    echo "上线完成：netease-api=$VERSION，server=$SERVER_IMAGE（数据目录仍为 /srv/music-assistant/data）"
     exit 0
   fi
   sleep 2

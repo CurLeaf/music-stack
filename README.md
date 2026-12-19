@@ -35,7 +35,7 @@ cd music-stack
 ## 首尔部署
 
 - 反向代理：`music.aidagarfield.com` 由首尔机器上的 xiaoji Caddy 转发到 `172.19.0.1:8095`。Caddy 配置归属 `/srv/xiaoji/infra/Caddyfile`，本仓库不重复保存。
-- 镜像发布：`/fpublish`（[.cursor/commands/fpublish.md](.cursor/commands/fpublish.md)）用构建农场构建 `netease-api` 并把官方 `music-assistant-server` 镜像一起推到 CNB。server 不重新编译，因为官方镜像带有源码仓库中不存在的内置 `app_secrets.json`。
+- 镜像发布：`/fpublish`（[.cursor/commands/fpublish.md](.cursor/commands/fpublish.md)）用构建农场构建 `netease-api` 并推到 CNB；server 直接使用官方 `ghcr.io/music-assistant/server` 镜像，不重新编译（官方镜像带有源码仓库中不存在的内置 `app_secrets.json`）。
 - 统一部署定义：[compose.yaml](compose.yaml)。`netease-api` 镜像直接使用本仓库 `netease-api/` 源码构建；server 使用 `MUSIC_ASSISTANT_SERVER_IMAGE` 指定的镜像。
 - 首尔应用目录为 `/srv/music-stack`，数据目录保持 `/srv/music-assistant/data`。旧的 `/srv/music-assistant` 部署文件在首次切换后仍保留作回滚参考；发布、切换和回滚细节见 [deploy/README.md](deploy/README.md)。
 
@@ -44,4 +44,4 @@ cd music-stack
 - 不提交 `.env`、Cookie、数据库、日志或密钥；`/.env` 和 `/data/` 已忽略。
 - 不在组件目录重新初始化 `.git`；一套仓库、一个远端地址。
 - 升级上游组件或发布版本时，同时更新 [UPSTREAMS.md](UPSTREAMS.md) 和 `compose.yaml` 中的版本号。
-- 不从 `server/` 源码自建生产镜像；只镜像官方 GHCR 镜像，避免丢失官方内置凭据。
+- 不从 `server/` 源码自建生产镜像；只使用官方 GHCR 镜像，避免丢失官方内置凭据。

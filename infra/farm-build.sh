@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# 构建农场构建 netease-api + 镜像官方 Music Assistant server → 推 CNB →（可选）首尔上线。
+# 构建农场构建 netease-api → 推 CNB →（可选）首尔上线。
+# server 使用官方 ghcr.io/music-assistant/server:<版本> 镜像，由首尔直接拉取，不经过农场镜像。
 #
 # 用法:
 #   bash infra/farm-build.sh                 构建并推送，打印 VERSION 与 digest
@@ -10,8 +11,6 @@
 # 环境变量:
 #   VERSION                            时间戳 tag，默认当前 YYYYMMDDHHmm
 #   REGISTRY_CNB                       CNB 仓库前缀，默认 docker.cnb.cool/qzsyzn/docker
-#   MUSIC_ASSISTANT_SERVER_VERSION     官方 server 版本，默认 2.11.1
-#   MUSIC_ASSISTANT_SERVER_SOURCE_IMAGE 官方 server 拉取地址（含代理前缀）
 #   NETEASE_BASE_IMAGE                 netease-api 构建基础镜像（含代理前缀）
 #   FARM_SRC_PORT                      局域网源码 HTTP 端口，默认 8124
 #   FARM_TIMEOUT                       等构建农场超时秒数，默认 3600
@@ -30,8 +29,6 @@ SSH_OPTS_STR="${MUSIC_STACK_SSH_OPTS:--o ProxyJump=buildfarm}"
 BF="${BF_CLI:-$HOME/.cursor/skills/build-farm/scripts/bf.py}"
 FARM_HOST="${FARM_HOST:-192.168.1.19}"
 SRC_DIR="/tmp/music-stack-src-$VERSION"
-SERVER_VERSION="${MUSIC_ASSISTANT_SERVER_VERSION:-2.11.1}"
-SERVER_SOURCE_IMAGE="${MUSIC_ASSISTANT_SERVER_SOURCE_IMAGE:-llm-proxy.b.nps.qzsyzn.com/ghcr.io/music-assistant/server:$SERVER_VERSION}"
 NETEASE_BASE_IMAGE="${NETEASE_BASE_IMAGE:-llm-proxy.b.nps.qzsyzn.com/ghcr.io/home-assistant/base:3.23}"
 DEPLOY=0
 DRY_RUN=0
@@ -81,7 +78,7 @@ FARM_SH="$SRC_DIR/farm-build.sh"
 cat >"$FARM_SH" <<'FARM'
 set -euo pipefail
 : "${VERSION:?}" "${SHA:?}" "${REG:?}" "${SRC_URL:?}" \
-  "${SERVER_VERSION:?}" "${SERVER_SOURCE_IMAGE:?}" "${NETEASE_BASE_IMAGE:?}"
+  "${NETEASE_BASE_IMAGE:?}"
 
 progress() { echo "##BF-PROGRESS $1"; }
 
@@ -96,17 +93,6 @@ push_retry() {
   return 1
 }
 
-pull_retry() {
-  local img="$1" i
-  for i in 1 2 3 4; do
-    if docker pull --platform linux/amd64 "$img"; then return 0; fi
-    echo "pull retry $i/4: $img" >&2
-    sleep $((15 * i))
-  done
-  echo "!! 拉取失败：$img" >&2
-  return 1
-}
-
 WORK="/tmp/music-stack-src-$VERSION"
 echo "== 取源码 $SRC_URL"
 rm -rf "$WORK" && mkdir -p "$WORK"
@@ -114,7 +100,7 @@ curl -fsS --retry 5 --retry-delay 3 -o "$WORK.tar.gz" "$SRC_URL"
 tar xzf "$WORK.tar.gz" -C "$WORK"
 cd "$WORK"
 
-progress '{"done":0,"total":3,"label":"netease-api build"}'
+progress '{"done":0,"total":2,"label":"netease-api build"}'
 echo "== 构建 netease-api"
 docker build \
   --build-arg GIT_COMMIT="$SHA" \
@@ -128,23 +114,8 @@ echo "== 推送 netease-api"
 push_retry "$REG/music-assistant-netease-api:$VERSION"
 push_retry "$REG/music-assistant-netease-api:latest"
 
-progress '{"done":1,"total":3,"label":"server mirror"}'
-echo "== 拉取官方 server $SERVER_VERSION"
-pull_retry "$SERVER_SOURCE_IMAGE"
-got="$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' "$SERVER_SOURCE_IMAGE")"
-[ "$got" = "$SERVER_VERSION" ] || { echo "!! server version=$got，期望 $SERVER_VERSION" >&2; exit 1; }
-docker tag "$SERVER_SOURCE_IMAGE" "$REG/music-assistant-server:$VERSION"
-docker tag "$SERVER_SOURCE_IMAGE" "$REG/music-assistant-server:$SERVER_VERSION"
-docker tag "$SERVER_SOURCE_IMAGE" "$REG/music-assistant-server:latest"
-echo "== 推送 server mirror"
-push_retry "$REG/music-assistant-server:$VERSION"
-push_retry "$REG/music-assistant-server:$SERVER_VERSION"
-push_retry "$REG/music-assistant-server:latest"
-
-progress '{"done":2,"total":3,"label":"summary"}'
-for img in \
-  "$REG/music-assistant-netease-api:$VERSION" \
-  "$REG/music-assistant-server:$VERSION"; do
+progress '{"done":1,"total":2,"label":"summary"}'
+for img in "$REG/music-assistant-netease-api:$VERSION"; do
   digests="$(docker image inspect --format '{{json .RepoDigests}}' "$img")"
   echo "SUMMARY $img digest=$digests"
 done
@@ -157,7 +128,6 @@ if [ "$DRY_RUN" = 1 ]; then
   echo "== 提交命令 =="
   echo "python3 $BF submit --name music-stack-$VERSION --project music-stack --no-source -f $FARM_SH \\"
   echo "  --env VERSION=$VERSION --env SHA=$SHA --env REG=$REG --env SRC_URL=$SRC_URL \\"
-  echo "  --env SERVER_VERSION=$SERVER_VERSION --env SERVER_SOURCE_IMAGE=$SERVER_SOURCE_IMAGE \\"
   echo "  --env NETEASE_BASE_IMAGE=$NETEASE_BASE_IMAGE --wait"
   exit 0
 fi
@@ -175,8 +145,6 @@ set +e
 python3 "$BF" submit --name "music-stack-$VERSION" --project music-stack --no-source \
   -f "$FARM_SH" \
   --env "VERSION=$VERSION" --env "SHA=$SHA" --env "REG=$REG" --env "SRC_URL=$SRC_URL" \
-  --env "SERVER_VERSION=$SERVER_VERSION" \
-  --env "SERVER_SOURCE_IMAGE=$SERVER_SOURCE_IMAGE" \
   --env "NETEASE_BASE_IMAGE=$NETEASE_BASE_IMAGE" \
   --wait --wait-timeout "$TIMEOUT" --quiet --tail 60 2>&1 | tee "$LOG"
 RC=${PIPESTATUS[0]}
@@ -195,7 +163,7 @@ if [ "$DEPLOY" = 1 ]; then
 fi
 
 echo
-echo "VERSION=$VERSION  SHA=$SHA  SERVER_VERSION=$SERVER_VERSION"
-echo "镜像：$REG/music-assistant-server:$VERSION"
-echo "      $REG/music-assistant-netease-api:$VERSION"
+echo "VERSION=$VERSION  SHA=$SHA"
+echo "netease-api 镜像：$REG/music-assistant-netease-api:$VERSION"
+echo "server 镜像：ghcr.io/music-assistant/server:${MUSIC_ASSISTANT_SERVER_VERSION:-2.11.1}（首尔直接拉取）"
 echo "回滚：bash infra/deploy.sh <旧 VERSION>"
