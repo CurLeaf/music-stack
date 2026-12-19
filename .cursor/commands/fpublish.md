@@ -76,6 +76,7 @@ tail -f /tmp/music-stack-farm-<VERSION>.log
 ## 失败处理
 
 - **构建或推送失败**：看 `/tmp/music-stack-farm-<VERSION>.log` 与 `bf.py log <id> --tail 120`；同一个错误不要原样重试超过一次。
+- **拉取官方 server 中断**：`farm-build.sh` 内置 4 次 `docker pull` 重试（每次退避 15/30/45 秒），日志里的 `pull retry` 是网络层重试，不要把它当成代码失败；若 4 次都失败，先看 `bf.py log` 的 `short read`/EOF，不要直接换成本地源码构建。
 - **农场不可用/令牌问题**：修好 `bf.py check` 再试，不要绕过农场改 Dockerfile。
 - **超时**：任务可能还在跑，用 `bf.py status <id>` / `bf.py wait <id>` 接上，**不要重提**；`bf.py cancel` 只能取消排队中的任务。
 - **上线失败**：镜像已在 CNB；修好环境后单独跑 `bash infra/deploy.sh <VERSION>`，不要重跑构建。`deploy.sh` 退出 2 表示健康检查未通过，不算上线成功。

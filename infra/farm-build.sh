@@ -96,6 +96,17 @@ push_retry() {
   return 1
 }
 
+pull_retry() {
+  local img="$1" i
+  for i in 1 2 3 4; do
+    if docker pull --platform linux/amd64 "$img"; then return 0; fi
+    echo "pull retry $i/4: $img" >&2
+    sleep $((15 * i))
+  done
+  echo "!! 拉取失败：$img" >&2
+  return 1
+}
+
 WORK="/tmp/music-stack-src-$VERSION"
 echo "== 取源码 $SRC_URL"
 rm -rf "$WORK" && mkdir -p "$WORK"
@@ -119,7 +130,7 @@ push_retry "$REG/music-assistant-netease-api:latest"
 
 progress '{"done":1,"total":3,"label":"server mirror"}'
 echo "== 拉取官方 server $SERVER_VERSION"
-docker pull --platform linux/amd64 "$SERVER_SOURCE_IMAGE"
+pull_retry "$SERVER_SOURCE_IMAGE"
 got="$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' "$SERVER_SOURCE_IMAGE")"
 [ "$got" = "$SERVER_VERSION" ] || { echo "!! server version=$got，期望 $SERVER_VERSION" >&2; exit 1; }
 docker tag "$SERVER_SOURCE_IMAGE" "$REG/music-assistant-server:$VERSION"
