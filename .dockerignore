@@ -1,0 +1,8 @@
+*
+!netease-api
+!netease-api/**
+!deploy
+!deploy/netease-api
+!deploy/netease-api/**
+netease-api/node_modules
+netease-api/.git

@@ -1,0 +1,27 @@
+name: music-assistant
+
+services:
+  music-assistant-server:
+    image: ghcr.io/music-assistant/server:2.11.0
+    container_name: music-assistant-server
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - /srv/music-assistant/data:/data
+    environment:
+      TZ: Asia/Shanghai
+      LOG_LEVEL: info
+
+  netease-api:
+    build:
+      context: .
+      dockerfile: deploy/netease-api/Dockerfile
+    image: music-assistant-netease-api:4.35.1
+    container_name: music-assistant-netease-api
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      TZ: Asia/Shanghai
+      NODE_ENV: production
+      PORT: "3000"
